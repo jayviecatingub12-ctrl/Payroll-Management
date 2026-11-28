@@ -1,0 +1,22 @@
+# Build context exclusions - mirrors .vercelignore.
+# Secrets and local-only artifacts must never ship in the image.
+/vendor
+/node_modules
+/.git
+.env
+.env.backup
+.env.production
+.env.local
+database/database.sqlite
+database/*.sqlite
+storage/logs/*
+storage/framework/views/*
+storage/framework/sessions/*
+storage/framework/cache/*
+storage/app/private/*
+storage/app/public/*
+tests/
+/.playwright
+.phpunit.cache/
+.phpunit.result.cache
+/.vercel

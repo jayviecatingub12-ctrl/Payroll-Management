@@ -1,0 +1,21 @@
+{
+	// PayrollManagement — Payroll Management & Benefits System workspace.
+	// Opens ONLY the current project root. The legacy system
+	// (C:\xampp\htdocs\payroll&management) is intentionally NOT a workspace folder.
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"files.exclude": {
+			"**/.git": true,
+			"**/node_modules": true,
+			"**/vendor": true
+		},
+		"search.exclude": {
+			"**/node_modules": true,
+			"**/vendor": true
+		}
+	}
+}

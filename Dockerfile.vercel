@@ -1,0 +1,69 @@
+# Vercel container build — Payroll Management & Benefits System.
+# Official Vercel Docker path (FrankenPHP + Caddy, Sept 2026 guide).
+# No business logic, payroll, RBAC, ESS, 2FA, report, analytics or AI/ML
+# behavior is changed by this file. It only installs production
+# dependencies, builds Vite assets, and serves public/ via Caddy.
+#
+# Build context: project root. Vercel builds this image, stores it in the
+# Vercel Container Registry, and scales Function instances with traffic.
+
+# ---- Stage 1: Vite frontend assets (public/build is git-ignored) ----
+FROM node:20-bookworm AS assets
+WORKDIR /build
+COPY package.json package-lock.json ./
+# `omit=optional` keeps @laravel/multiplex out (dev-only convenience).
+RUN npm ci --ignore-scripts
+COPY vite.config.js ./
+COPY resources ./resources
+COPY public ./public
+RUN npm run build
+
+# ---- Stage 2: FrankenPHP (PHP 8.4 + Caddy) application image ----
+FROM dunglas/frankenphp:1-php8.4-bookworm AS base
+
+# Composer 2.8 (pinned official image; dunglas/frankenphp has no composer binary).
+COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
+
+# Production php.ini + required extensions.
+# pdo_pgsql/pgsql = Supabase PostgreSQL; intl/zip/mbstring = Laravel;
+# opcache = production performance.
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && install-php-extensions intl zip pdo_pgsql pgsql opcache
+
+WORKDIR /app
+
+# Production PHP dependencies first (better layer caching).
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
+
+# Application source (respects .dockerignore/.vercelignore for vendor,
+# node_modules, .env, local sqlite, logs).
+COPY . .
+
+# FrankenPHP/Caddy runtime config.
+# The base image's entrypoint runs `frankenphp run --config
+# /etc/frankenphp/Caddyfile` (see the image CMD), and inside the image
+# /etc/frankenphp/Caddyfile is a HARD LINK to /etc/caddy/Caddyfile. Overwriting
+# only /etc/caddy/Caddyfile breaks that link and leaves the image's DEFAULT
+# Caddyfile active — which enables Caddy automatic HTTPS and answers every
+# request with a 308 HTTP -> HTTPS redirect. Behind Vercel (already HTTPS at
+# the edge, plain HTTP to the container) that produced an infinite redirect
+# loop (ERR_TOO_MANY_REDIRECTS). Write BOTH paths so the intended plain-HTTP
+# configuration is actually loaded by the runtime.
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile /etc/frankenphp/Caddyfile
+
+# Vite output from the assets stage (not in git).
+COPY --from=assets /build/public/build ./public/build
+
+# Framework bootstrap: discover packages, prepare writable paths.
+# storage/ and bootstrap/cache/ are ephemeral on Vercel (per-instance);
+# sessions/cache/queue MUST use database drivers (see .env.production.example),
+# and private claim documents MUST move to external storage (see docs).
+# NOTE: config is intentionally NOT cached in the image — each instance must
+# read Vercel runtime environment variables (APP_KEY, DB_*, ...) at boot.
+RUN composer dump-autoload --optimize --no-interaction \
+    && php artisan package:discover --ansi --no-interaction || true
+RUN mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache

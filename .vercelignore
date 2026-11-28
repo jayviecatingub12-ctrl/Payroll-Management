@@ -1,0 +1,23 @@
+# Vercel build context exclusions — Payroll Management & Benefits System.
+# Secrets and local-only artifacts must never upload. Dependencies are
+# reinstalled inside Dockerfile.vercel (composer) and the assets stage (npm).
+/vendor
+/node_modules
+/.git
+.env
+.env.backup
+.env.production
+database/database.sqlite
+database/*.sqlite
+storage/logs/*
+storage/framework/views/*
+storage/framework/sessions/*
+storage/framework/cache/*
+storage/app/private/*
+storage/app/public/*
+tests/
+/.playwright
+.phpunit.cache/
+.phpunit.result.cache
+.env.local
+/.vercel

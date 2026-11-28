@@ -1,0 +1,27 @@
+# Caddy configuration for the Vercel container runtime (FrankenPHP).
+# Follows the official Vercel "Deploy Laravel on Vercel with Docker" guide
+# (Sept 2026): document root is public/ (never the project root), PORT is
+# supplied by Vercel at runtime, and application routes go through
+# public/index.php via php_server.
+{
+    admin off
+    persist_config off
+
+    # The container only ever receives plain HTTP from Vercel's TLS terminator
+    # (Vercel terminates HTTPS at the edge and forwards to the container with
+    # "X-Forwarded-Proto: https"). Disable Caddy automatic HTTPS so the
+    # container never answers with a 308 HTTP -> HTTPS redirect and never tries
+    # to obtain certificates inside Vercel. TLS termination and HSTS stay at
+    # the Vercel edge.
+    auto_https off
+}
+
+:{$PORT:80} {
+    root * /app/public
+    encode zstd gzip
+
+    # Laravel front controller.
+    php_server {
+        try_files {path} index.php
+    }
+}
